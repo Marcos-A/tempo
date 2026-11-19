@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <strong>Planificador curricular compacte per distribuir hores lectives i exportar la planificació en XLSX, amb un planificador de pràctiques que calcula el calendari de cada estudiant.</strong>
+  <strong>Planificador curricular i de pràctiques per distribuir les hores lectives, calcular calendaris individuals de pràctiques i exportar els resultats en diversos formats.</strong>
 </p>
 
 ## Índex
@@ -26,7 +26,7 @@
 
 ## Tempo
 
-Tempo és una aplicació petita basada en FastAPI pensada per ajudar centres i professorat a planificar un mòdul al llarg del curs acadèmic amb criteri i sense soroll innecessari. El projecte manté una arquitectura compacta: les regles de negoci viuen principalment a `app/services/`, les rutes HTTP a `app/routes/` i la interfície a `app/templates/`.
+Tempo és una aplicació petita basada en FastAPI pensada per ajudar centres i professorat a planificar un mòdul al llarg del curs acadèmic i a calcular el calendari de pràctiques de cada estudiant, amb criteri i sense soroll innecessari. El projecte manté una arquitectura compacta: les regles de negoci viuen principalment a `app/services/`, les rutes HTTP a `app/routes/` i la interfície a `app/templates/`.
 
 ## Nota de desenvolupament
 
@@ -40,9 +40,9 @@ Tempo té dues eines, accessibles des de la capçalera de l'aplicació.
 
 - definir el calendari lectiu d'un mòdul a partir de dies reals de classe
 - excloure períodes no lectius i dates bloquejades des de l'àrea d'administració, amb festius fixos que es repeteixen cada any
-- repartir Resultats d'Aprenentatge en seqüència o en blocs paral·lels
+- repartir els Resultats d'Aprenentatge (RAs) en seqüència o en dos blocs paral·lels, ordenar-los i posar-los un nom breu
 - revisar la distribució abans de generar el fitxer final
-- exportar la planificació en un llibre XLSX preparat per a revisió manual
+- exportar-la en un llibre XLSX amb un dia de classe per fila, les hores de cada RA i, si l'administració l'ha definit, el número de setmana del centre; en canviar les hores d'un dia, es recalculen les hores reals i el percentatge d'acompliment de cada RA
 
 **[Planificador d'hores de pràctiques](#planificador-dhores-de-pràctiques)** (`/practiques`)
 
@@ -70,9 +70,15 @@ Tempo calcula les hores lectives reals, descomptant els períodes sense classe, 
 
 ### 3. Revisa el llibre exportat
 
-Quan la distribució és completa, l'aplicació genera un llibre XLSX preparat per a la revisió i l'ajust manual.
+Quan la distribució és completa, el botó «Exporta l'XLSX» genera el llibre, preparat per a la revisió i l'ajust manual. Es diu `<grup>-<codi del mòdul>-temporitzacio.xlsx` si s'han indicat el grup i el codi del mòdul, o `temporitzacio.xlsx` si no.
 
 ![Llibre XLSX generat per Tempo](docs/screenshots/tempo-step-3-spreadsheet_1.png)
+
+- **Calendari:** un dia de classe per fila, amb el dia de la setmana, la data, les hores del dia, les hores de cada RA (les caselles a zero queden buides) i una columna lliure de comentaris. La fila on comença cada RA queda ombrejada, i la casella de l'RA, amb el seu color.
+- **Capçalera:** el cicle formatiu, el grup, el codi i el nom del mòdul (la «Informació opcional del MP» del primer pas) i, sota la clau de cada RA, el nom breu que se li hagi posat.
+- **Número de setmana:** si l'administració l'activa per al curs i la planificació fa servir les dates per defecte del curs, una primera columna «Set.» mostra la numeració oficial de setmanes.
+- **Hores previstes, hores reals i acompliment:** al peu de cada RA, i en total a la columna de comentaris. Les hores reals i el percentatge d'acompliment són fórmules: en modificar les hores d'una data, es recalculen, tal com recorda la franja negra de la part superior.
+- **Resum:** un segon full amb les dades de la planificació (dates, hores disponibles, mode, ordre i hores de cada RA, hores per dia, impacte dels períodes sense classe i, en mode paral·lel, els blocs). Les dades del mòdul s'hi enllacen des del full Calendari.
 
 ### Mode per blocs en paral·lel
 
@@ -80,7 +86,7 @@ Quan alguns RAs s'imparteixen simultàniament, es poden dividir les hores setman
 
 ![Configuració de dos blocs en paral·lel](docs/screenshots/tempo-step-1-parallel.png)
 
-Al segon pas, els RAs es poden repartir, reordenar i validar dins de cada bloc abans de generar el llibre XLSX.
+Al segon pas, els RAs es poden repartir, reordenar i validar dins de cada bloc abans de generar el llibre XLSX. Si un bloc no esgota les seves hores pròpies, la resta passa a l'altre bloc, i amb «Inici del bloc» un dels dos pot començar quan acaba un RA de l'altre, en lloc de fer-ho a principi de curs.
 
 ![Assignació de RAs entre blocs en paral·lel](docs/screenshots/tempo-step-2-parallel.png)
 
@@ -191,7 +197,7 @@ docker compose up --build
 ```
 
 3. Obre `http://localhost:8000`
-4. El flux de professorat és a `/`
+4. El planificador curricular és a `/` i el de pràctiques, a `/practiques`
 5. L'àrea d'administració és a `/admin`
 
 Si el port `8000` està ocupat:
@@ -251,7 +257,9 @@ Els desplegaments que defineixen `APP_ENV` mostren la compilació desplegada en 
 
 - `/admin` està protegit per autenticació; després de 10 intents d'inici de sessió fallits en 15 minuts des d'una mateixa adreça, en bloqueja de nous durant la resta d'aquest període («Massa intents», HTTP 429). El recompte es fa a la memòria de cada procés del servidor i es reinicia quan es reinicia l'aplicació
 - la documentació automàtica de l'API (`/docs`, `/redoc`, `/openapi.json`) està desactivada
-- permet gestionar anys acadèmics i dates excloses, i també festius fixos (dia i mes) que s'apliquen a tots els cursos, fins i tot als que encara no s'han configurat
+- permet crear i editar cursos acadèmics (dates per defecte i períodes sense classe) i activar el que veu el professorat; els canvis en un curs no actiu no l'afecten fins que s'activa, i el curs actiu no es pot suprimir. `/admin/years` llista tots els cursos
+- permet gestionar festius fixos (dia i mes) que s'apliquen a tots els cursos, fins i tot als que encara no s'han configurat; els marcats com a «Dissabte» només compten en unes pràctiques que incloguin dissabtes
+- `/admin/years/<id>/weeks` numera les setmanes del curs segons el calendari oficial del centre (proposa números seguits i deixa sense número les setmanes sense cap dia lectiu). Amb «Mostra el número de setmana a l'exportació», el número surt al llibre XLSX del planificador curricular quan la planificació fa servir les dates per defecte del curs
 - hi fixa l'SMI de la [retribució estimada](#retribució-estimada-modalitat-intensiva) de la modalitat intensiva i tria si s'indica com a import mensual o anual; en canviar de forma, l'import es converteix sol i, si torna a la forma anterior, recupera exactament l'últim import desat en aquella forma
 - `/admin/usage` mostra quantes vegades s'ha obert cada eina i quantes planificacions i exportacions (en el cas de les pràctiques, separades entre XLSX, HTML, PDF i PNG) s'han completat, per als últims 7 i 30 dies, el total i les últimes 12 setmanes. El recompte és anònim: només es desa un número per dia i acció, sense adreces IP, galetes ni dades del navegador, i no inclou robots ni monitors
 - no apareix enllaçat des de la interfície pública
@@ -265,7 +273,7 @@ Els desplegaments que defineixen `APP_ENV` mostren la compilació desplegada en 
 - `ADMIN_PASSWORD`: contrasenya d'administració
 - `DATABASE_URL`: URL de connexió SQLAlchemy
 - `WEB_CONCURRENCY`: nombre de processos del servidor en execució tipus producció
-- `APP_ENV`: `preview` o `production`; activa el peu amb la compilació (vegeu [Identificació de la compilació](#identificació-de-la-compilació))
+- `APP_ENV`: `preview` o `production`; activa el peu amb la compilació (vegeu [Identificació de la compilació](#identificació-de-la-compilació)) i fa que la galeta de sessió només s'enviï per HTTPS
 - `REPO_URL`: URL opcional del repositori per enllaçar el peu amb el commit i la versió
 - `BUILD_META_DIR`: directori que conté `release-info.json` (per defecte `build-meta`)
 
